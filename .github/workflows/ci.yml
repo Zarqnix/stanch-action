@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: Apache-2.0
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck ./*.sh tests/*.sh
+
+  # The scripts, against a Stanch built from a fixed commit.
+  scripts:
+    name: scripts (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: Zarqnix/stanch
+          ref: 6db9697ee35d89957ca4b6680620a943749776cd
+          path: stanch
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy build-essential libssl-dev >/dev/null
+      - run: make -s -C stanch -j4 build/stanch build/mkreceipt
+      - run: tests/run.sh stanch/build/stanch stanch/build/mkreceipt
+
+  # The action itself. Without a pinned release it must fail, and never pass a
+  # pull request by doing nothing.
+  action:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: gate
+        continue-on-error: true
+        uses: ./ # zizmor: ignore[self-repository] -- the copy checked out above is the one to test
+        with:
+          allowed-key-ids: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      - run: '[ "$OUTCOME" = failure ] || { echo "the action let a repository without a receipt pass" >&2; exit 1; }'
+        env:
+          OUTCOME: ${{ steps.gate.outcome }}
+
+  # A skipped or cancelled job counts as a failure.
+  ci-ok:
+    if: always()
+    needs: [lint, scripts, action]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$RESULTS"
