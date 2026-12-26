@@ -19,7 +19,7 @@ want=$(awk -v a="$asset" '$2 == a { print $1 }' "$here/release.txt")
 # STANCH_RELEASE_URL exists for this action's own tests.
 url=${STANCH_RELEASE_URL:-https://github.com/Zarqnix/stanch/releases/download/v$version}/$asset
 dir=$(mktemp -d "${RUNNER_TEMP:-/tmp}/stanch.XXXXXX")
-curl -fsSL --retry 3 -o "$dir/$asset" "$url"
+curl -fsSL --connect-timeout 10 --retry 3 -o "$dir/$asset" "$url"
 if command -v sha256sum >/dev/null; then got=$(sha256sum "$dir/$asset"); else got=$(shasum -a 256 "$dir/$asset"); fi
 got=${got%% *}
 if [ "$got" != "$want" ]; then
