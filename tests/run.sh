@@ -78,6 +78,17 @@ check 1 "allowed-key-ids is empty" gate ""
 check 1 "64 lowercase hexadecimal" gate "not-a-key"
 check 1 "not accepted" gate "$other"
 check 1 "has no receipt" gate "$key" missing.json
+# Without knowing what to compare, a gate must not open.
+ungated() { INPUT_ALLOWED_KEY_IDS=$key INPUT_BASE=$1 INPUT_HEAD=$2 "$action/verify.sh"; }
+check 1 'full commit ID for "base"' ungated "" "$(git rev-parse HEAD)"
+check 1 'full commit ID for "head"' ungated "$base" ""
+check 1 'full commit ID for "base"' ungated main "$(git rev-parse HEAD)"
+# Text from a receipt must stand between two marks that switch commands off.
+printf '##[add-mask]x ::error::y' >evil.json
+check 1 "not accepted" gate "$key" evil.json
+first=$(sed -n 's/^::stop-commands:://p' "$T/out")
+if [ -z "$first" ] || [ "$(tail -n 1 "$T/out")" != "::$first::" ]; then echo "FAIL: runner commands were not switched off" >&2; exit 1; fi
+rm evil.json
 sed 's/"exit_code":0/"exit_code":1/' stanch_receipt.json >tampered.json
 check 1 "not accepted" gate "$key" tampered.json
 echo extra >>a.txt && git commit -qam "a change after the run"

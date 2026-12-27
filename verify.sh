@@ -18,12 +18,20 @@ for id in $(tr ',\n\r\t' '    ' <<<"${INPUT_ALLOWED_KEY_IDS:-}"); do
 done
 [ "$ids" -gt 0 ] || fail "allowed-key-ids is empty. Without a pinned key, a receipt signed by anyone would pass."
 [ -f "$receipt" ] || fail "The pull request has no receipt (stanch_receipt.json)."
-[ -z "${INPUT_BASE:-}" ] || args+=(--base "$INPUT_BASE")
-[ -z "${INPUT_HEAD:-}" ] || args+=(--head "$INPUT_HEAD")
+# Without both, Stanch would check less than a gate needs, and still say VALID.
+full_id='^([0-9a-f]{40}|[0-9a-f]{64})$'
+for name in base head; do
+    value=${INPUT_BASE:-}
+    [ "$name" = base ] || value=${INPUT_HEAD:-}
+    [[ $value =~ $full_id ]] || fail "There is no full commit ID for \"$name\". Run this action on pull_request events, or set it yourself."
+done
+args+=(--base "$INPUT_BASE" --head "$INPUT_HEAD")
 [ -z "${INPUT_CHAIN_ROOT:-}" ] || args+=(--chain-root "$INPUT_CHAIN_ROOT")
 code=0
 out=$("$bin" "${args[@]}" 2>&1) || code=$?
-printf '%s\n' "$out"
+# Nothing in a receipt may be taken for a command to the runner.
+stop=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+printf '::stop-commands::%s\n%s\n::%s::\n' "$stop" "$out" "$stop"
 # The receipt comes from the pull request, so nothing in it may be read as markup.
 escaped=$(printf '%s' "$out" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
 {

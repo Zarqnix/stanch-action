@@ -31,6 +31,8 @@ The receipt travels in the pull request, as a committed `stanch_receipt.json`. F
 2. Runs `stanch verify` with your key IDs, against the pull request's base and head commits.
 3. Writes the result to the job summary.
 
+The action refuses to answer when it does not know what to compare, for example on `push` events. It also refuses an incomplete clone, and a branch that has several nearest common ancestors with its base. Bring such a branch up to date with a rebase, and record a new run.
+
 ## Make it count
 
 - **A pull request can edit its own workflow.** Require this check through a repository ruleset or a required workflow, and protect `.github/` with CODEOWNERS.

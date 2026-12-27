@@ -12,10 +12,10 @@ inputs:
     description: Path of the receipt in the repository
     default: stanch_receipt.json
   base:
-    description: The commit the branch started from. Default is the pull request's base.
+    description: The full ID of the commit to compare with. Default is the pull request's base.
     default: ""
   head:
-    description: The commit to check. Default is the pull request's head.
+    description: The full ID of the commit to check. Default is the pull request's head.
     default: ""
   chain-root:
     description: Hash of the receipt at which the chain must start (optional)
