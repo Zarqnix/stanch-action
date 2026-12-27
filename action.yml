@@ -12,7 +12,7 @@ inputs:
     description: Path of the receipt in the repository
     default: stanch_receipt.json
   base:
-    description: The full ID of the commit to compare with. Default is the pull request's base.
+    description: The full ID of the commit to compare with. Default is the newest commit of the branch that the pull request targets.
     default: ""
   head:
     description: The full ID of the commit to check. Default is the pull request's head.
@@ -31,6 +31,7 @@ runs:
         # Everything from the pull request arrives as data, never as part of a command.
         INPUT_ALLOWED_KEY_IDS: ${{ inputs.allowed-key-ids }}
         INPUT_RECEIPT: ${{ inputs.receipt }}
-        INPUT_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        INPUT_BASE: ${{ inputs.base }}
+        BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
         INPUT_HEAD: ${{ inputs.head || github.event.pull_request.head.sha }}
         INPUT_CHAIN_ROOT: ${{ inputs.chain-root }}

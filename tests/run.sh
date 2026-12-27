@@ -83,6 +83,19 @@ ungated() { INPUT_ALLOWED_KEY_IDS=$key INPUT_BASE=$1 INPUT_HEAD=$2 "$action/veri
 check 1 'full commit ID for "base"' ungated "" "$(git rev-parse HEAD)"
 check 1 'full commit ID for "head"' ungated "$base" ""
 check 1 'full commit ID for "base"' ungated main "$(git rev-parse HEAD)"
+# A branch that undoes a fix passes against the old base, so the newest one must be used.
+work=$(git rev-parse HEAD)
+git checkout -q -b fix "$base" && echo fixed >fix.txt && git add -A && git commit -qm "a fix"
+undo=$(git commit-tree "$work^{tree}" -p HEAD -m "harmless title")
+git checkout -q "$undo"
+targets() { INPUT_ALLOWED_KEY_IDS=$key BASE_BRANCH=$1 INPUT_HEAD=$2 "$action/verify.sh"; }
+check 0 "accepted" ungated "$base" "$undo"
+git update-ref refs/remotes/origin/main fix
+check 1 "not accepted" targets main "$undo"
+check 1 "fetch-depth: 0" targets other "$undo"
+git update-ref refs/remotes/origin/main "$base"
+git checkout -q main
+check 0 "Stanch receipt: accepted" targets main "$work"
 # Text from a receipt must stand between two marks that switch commands off.
 printf '##[add-mask]x ::error::y' >evil.json
 check 1 "not accepted" gate "$key" evil.json

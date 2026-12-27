@@ -18,6 +18,12 @@ for id in $(tr ',\n\r\t' '    ' <<<"${INPUT_ALLOWED_KEY_IDS:-}"); do
 done
 [ "$ids" -gt 0 ] || fail "allowed-key-ids is empty. Without a pinned key, a receipt signed by anyone would pass."
 [ -f "$receipt" ] || fail "The pull request has no receipt (stanch_receipt.json)."
+# The commit in the event can be older than the branch is now. A pull request could then
+# undo what was merged since, and still be accepted.
+if [ -z "${INPUT_BASE:-}" ] && [ -n "${BASE_BRANCH:-}" ]; then
+    INPUT_BASE=$(git rev-parse --verify --quiet --end-of-options "refs/remotes/origin/$BASE_BRANCH^{commit}") ||
+        fail "The branch that this pull request targets is missing here. Check out with fetch-depth: 0."
+fi
 # Without both, Stanch would check less than a gate needs, and still say VALID.
 full_id='^([0-9a-f]{40}|[0-9a-f]{64})$'
 for name in base head; do
